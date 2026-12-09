@@ -1,0 +1,7 @@
+.venv/
+.cache/
+.pytest_cache/
+.coverage
+__pycache__/
+/Plan.md
+/results/**/aligned.csv
