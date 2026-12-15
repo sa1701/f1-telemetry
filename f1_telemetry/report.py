@@ -27,23 +27,44 @@ def find_largest_changes(
     aligned: pd.DataFrame,
 ) -> tuple[ProgressWindow | None, ProgressWindow | None]:
     """Return the comparison driver's largest gain and loss over covered windows."""
-    count = min(WINDOW_COUNT, len(aligned) - 1)
-    edges = np.linspace(0, len(aligned) - 1, count + 1, dtype=int)
-    windows = []
-    for start, end in zip(edges[:-1], edges[1:]):
-        interval = aligned.iloc[start:end + 1]
-        if interval["delta_s"].isna().any():
-            continue
-        first, last = interval.iloc[0], interval.iloc[-1]
-        windows.append(ProgressWindow(
-            first["progress_pct"], last["progress_pct"], last["delta_s"] - first["delta_s"]
-        ))
-
+    windows = [window for window, gapped in _windows(aligned) if not gapped]
     gains = (w for w in windows if w.change_s < -MIN_WINDOW_CHANGE_S)
     losses = (w for w in windows if w.change_s > MIN_WINDOW_CHANGE_S)
     return min(gains, key=lambda w: w.change_s, default=None), max(
         losses, key=lambda w: w.change_s, default=None
     )
+
+
+def find_gap_swings(
+    aligned: pd.DataFrame, gain: ProgressWindow | None, loss: ProgressWindow | None,
+) -> list[ProgressWindow]:
+    """Return windows skipped for missing samples whose swing exceeds the reported one."""
+    swings = []
+    for window, gapped in _windows(aligned):
+        reported = gain if window.change_s < 0 else loss
+        if gapped and abs(window.change_s) > max(
+            MIN_WINDOW_CHANGE_S, abs(reported.change_s) if reported else 0
+        ):
+            swings.append(window)
+    return sorted(swings, key=lambda w: -abs(w.change_s))
+
+
+def _windows(aligned: pd.DataFrame) -> list[tuple[ProgressWindow, bool]]:
+    """Split the grid into windows, measuring change between the first and last valid deltas."""
+    count = min(WINDOW_COUNT, len(aligned) - 1)
+    edges = np.linspace(0, len(aligned) - 1, count + 1, dtype=int)
+    windows = []
+    for start, end in zip(edges[:-1], edges[1:]):
+        interval = aligned.iloc[start:end + 1]
+        valid = interval["delta_s"].dropna()
+        if len(valid) < 2:
+            continue
+        change = valid.iloc[-1] - valid.iloc[0]
+        window = ProgressWindow(
+            interval["progress_pct"].iloc[0], interval["progress_pct"].iloc[-1], change
+        )
+        windows.append((window, len(valid) < len(interval)))
+    return windows
 
 
 def format_lap_time(seconds: float) -> str:
@@ -80,6 +101,7 @@ def render_report(
         "",
         _describe_window("Gain", gain, aligned),
         _describe_window("Loss", loss, aligned),
+        *_describe_gap_swings(find_gap_swings(aligned, gain, loss)),
         "",
         "A positive delta means the comparison driver is behind at that point. A local gain makes "
         "the delta smaller even if the driver is still behind overall.",
@@ -108,6 +130,16 @@ def _describe_window(
         result += (f" Across matched grid points, comparison minus reference averaged "
                    f"{speed:+.1f} km/h and {brake:+.0f} percentage points of brake-on samples.")
     return result
+
+
+def _describe_gap_swings(swings: list[ProgressWindow]) -> list[str]:
+    return [
+        f"- Gap note. From {w.start_pct:g}% to {w.end_pct:g}% the delta changed by "
+        f"{w.change_s:+.3f} s between its first and last available points, more than the "
+        f"{'gain' if w.change_s < 0 else 'loss'} above. The window has missing samples, so it "
+        "is left out of the ranking. Read it as less reliable, not as a smaller swing."
+        for w in swings
+    ]
 
 
 def save_chart(
