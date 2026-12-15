@@ -11,6 +11,8 @@
 
 - Gain from 45% to 50% of the lap with a -0.059 s change in delta. Across matched grid points, comparison minus reference averaged +5.7 km/h and +0 percentage points of brake-on samples.
 - Loss from 0% to 5% of the lap with a +0.075 s change in delta. Across matched grid points, comparison minus reference averaged -6.4 km/h and +0 percentage points of brake-on samples.
+- Gap note. From 10% to 15% the delta changed by +0.170 s between its first and last available points, more than the loss above. The window has missing samples, so it is left out of the ranking. Read it as less reliable, not as a smaller swing.
+- Gap note. From 25% to 30% the delta changed by -0.095 s between its first and last available points, more than the gain above. The window has missing samples, so it is left out of the ranking. Read it as less reliable, not as a smaller swing.
 
 A positive delta means the comparison driver is behind at that point. A local gain makes the delta smaller even if the driver is still behind overall.
 
