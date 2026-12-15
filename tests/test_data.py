@@ -30,6 +30,24 @@ def test_trace_adds_supported_timing_edges_and_integrates_speed():
     assert edge_gap == pytest.approx(.6)
 
 
+def test_trace_reads_brake_code_104_as_missing():
+    samples = car_samples()
+    samples[2]["brake"] = 104
+
+    trace, _, _ = prepare_trace(samples, START, 1.0)
+
+    assert trace["brake"].tolist()[:2] == [0, 1]
+    assert trace["brake"].isna().tolist() == [False, False, True, True]
+
+
+def test_trace_rejects_other_brake_values():
+    samples = car_samples()
+    samples[2]["brake"] = 50
+
+    with pytest.raises(ValueError, match="must be 0, 100, 104 or missing"):
+        prepare_trace(samples, START, 1.0)
+
+
 def test_trace_rejects_end_without_bracketing_samples():
     with pytest.raises(ValueError, match="both lap timing edges"):
         prepare_trace(car_samples()[:-1], START, 1.0)

@@ -21,6 +21,8 @@ MAX_EDGE_GAP_S = 0.8
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 SECONDS_PER_HOUR = 3600
 METRES_PER_KILOMETRE = 1000
+# 2026 OpenF1 car data uses 104 in brake and throttle where no reading exists.
+BRAKE_NO_READING = 104
 
 
 @dataclass(frozen=True)
@@ -117,9 +119,9 @@ def prepare_trace(
     speed_ms = clipped_speed * METRES_PER_KILOMETRE / SECONDS_PER_HOUR
     distance = np.r_[0.0, np.cumsum((speed_ms[1:] + speed_ms[:-1]) * .5 * np.diff(clipped))]
     brake = frame["brake"].to_numpy(dtype=float, na_value=np.nan)
-    if not (np.isin(brake, [0, 100]) | np.isnan(brake)).all():
-        raise ValueError("OpenF1 brake samples must be 0, 100 or missing.")
-    brake = brake / 100
+    if not (np.isin(brake, [0, 100, BRAKE_NO_READING]) | np.isnan(brake)).all():
+        raise ValueError("OpenF1 brake samples must be 0, 100, 104 or missing.")
+    brake = np.where(brake == BRAKE_NO_READING, np.nan, brake) / 100
     clipped_brake = brake[np.searchsorted(time, clipped, side="right") - 1]
     trace = pd.DataFrame({
         "time_s": clipped, "distance_m": distance, "speed_kph": clipped_speed,
