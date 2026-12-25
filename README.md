@@ -32,6 +32,18 @@ python -m f1_telemetry --session-key 9468 --reference VER --reference-lap 16 --c
 
 The output folder defaults to a name based on the session and selected laps. Use a distinct output directory when rerunning the same pair with another gap limit so you retain both comparisons.
 
+## 2026 Abu Dhabi qualifying
+
+Isack Hadjar's lap 11 finished **0.117 s** ahead of Kimi Antonelli's lap 19 in Q3. Antonelli was an estimated 0.26 s ahead at about 83% of the lap. The delta then moved 0.198 s towards Hadjar between 85% and 90%. That section has missing samples, so treat its size as less reliable. The chart shades only the largest swings in sections with full data and does not mark this one. [Read the analysis](results/11432-had11-ant19/analysis.md)
+
+![Abu Dhabi Q3 lap comparison showing the time gap, speed and brake traces](results/11432-had11-ant19/comparison.png)
+
+```powershell
+python -m f1_telemetry --session-key 11432 --reference HAD --reference-lap 11 --comparison ANT --comparison-lap 19
+```
+
+Both lap times match the [official Abu Dhabi qualifying results](https://www.formula1.com/en/results/2026/races/1302/abudhabil/qualifying).
+
 ## How to read the result
 
 1. Each trace uses a speed-integrated distance estimate. The tool lines up the same percentage of each driver's lap on a 501-point grid.
