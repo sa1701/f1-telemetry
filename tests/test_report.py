@@ -38,7 +38,7 @@ def test_gap_window_with_larger_swing_than_reported_is_flagged():
 
     swings = find_gap_swings(aligned, gain, loss)
 
-    assert [(w.start_pct, w.end_pct, w.change_s) for w in swings] == pytest.approx([(0, 5, .3)])
+    assert [(w.start_pct, w.end_pct, w.change_s) for w in swings] == [(0, 5, pytest.approx(.3))]
 
 
 def test_gap_window_with_smaller_swing_is_not_flagged():
