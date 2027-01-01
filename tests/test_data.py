@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from hashlib import sha256
 from io import BytesIO
+from urllib.error import HTTPError
 
 import pytest
 
@@ -84,3 +85,12 @@ def test_oversized_response_is_rejected_without_caching(monkeypatch, tmp_path):
         data._get_rows("sessions", tmp_path, session_key=9468)
 
     assert not list(tmp_path.iterdir())
+
+
+def test_a_lap_that_does_not_exist_is_named(monkeypatch, tmp_path):
+    def nothing_found(url, timeout):        # OpenF1 answers an empty search with a 404
+        raise HTTPError(url, 404, "Not Found", None, None)
+    monkeypatch.setattr(data, "urlopen", nothing_found)
+    with pytest.raises(ValueError, match="VER lap 999 was not returned"):
+        data._load_lap(9468, "VER", 1, 999, tmp_path)
+    assert list(tmp_path.iterdir()) == []

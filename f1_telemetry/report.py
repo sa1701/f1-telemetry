@@ -50,7 +50,11 @@ def find_gap_swings(
 
 
 def _windows(aligned: pd.DataFrame) -> list[tuple[ProgressWindow, bool]]:
-    """Split the grid into windows, measuring change between the first and last valid deltas."""
+    """Split the grid into windows, measuring change between the first and last valid deltas.
+
+    A window with fewer than two valid deltas uses the nearest ones outside it.
+    """
+    before, after = aligned["delta_s"].ffill(), aligned["delta_s"].bfill()
     count = min(WINDOW_COUNT, len(aligned) - 1)
     edges = np.linspace(0, len(aligned) - 1, count + 1, dtype=int)
     windows = []
@@ -58,8 +62,11 @@ def _windows(aligned: pd.DataFrame) -> list[tuple[ProgressWindow, bool]]:
         interval = aligned.iloc[start:end + 1]
         valid = interval["delta_s"].dropna()
         if len(valid) < 2:
-            continue
-        change = valid.iloc[-1] - valid.iloc[0]
+            change = after.iloc[end] - before.iloc[start]
+            if pd.isna(change):
+                continue
+        else:
+            change = valid.iloc[-1] - valid.iloc[0]
         window = ProgressWindow(
             interval["progress_pct"].iloc[0], interval["progress_pct"].iloc[-1], change
         )
@@ -101,7 +108,7 @@ def render_report(
         "",
         _describe_window("Gain", gain, aligned),
         _describe_window("Loss", loss, aligned),
-        *_describe_gap_swings(find_gap_swings(aligned, gain, loss)),
+        *_describe_gap_swings(find_gap_swings(aligned, gain, loss), gain, loss),
         "",
         "A positive delta means the comparison driver is behind at that point. A local gain makes "
         "the delta smaller even if the driver is still behind overall.",
@@ -132,11 +139,17 @@ def _describe_window(
     return result
 
 
-def _describe_gap_swings(swings: list[ProgressWindow]) -> list[str]:
+def _describe_gap_swings(
+    swings: list[ProgressWindow], gain: ProgressWindow | None, loss: ProgressWindow | None,
+) -> list[str]:
+    def compared(change: float) -> str:
+        name, reported = ("gain", gain) if change < 0 else ("loss", loss)
+        return f"more than the {name} above" if reported else f"and no covered window had a {name}"
+
     return [
         f"- Gap note. From {w.start_pct:g}% to {w.end_pct:g}% the delta changed by "
-        f"{w.change_s:+.3f} s between its first and last available points, more than the "
-        f"{'gain' if w.change_s < 0 else 'loss'} above. The window has missing samples, so it "
+        f"{w.change_s:+.3f} s between its first and last available points, "
+        f"{compared(w.change_s)}. The window has missing samples, so it "
         "is left out of the ranking. Read it as less reliable, not as a smaller swing."
         for w in swings
     ]

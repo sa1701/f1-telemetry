@@ -145,6 +145,8 @@ def _get_rows(endpoint: str, cache_dir: Path, **params: Any) -> list[dict[str, A
         with urlopen(url, timeout=30) as response:
             rows = _read_rows(response)
     except HTTPError as error:
+        if error.code == 404:       # how OpenF1 says that nothing matched
+            return []
         raise ValueError(f"OpenF1 {endpoint} returned HTTP {error.code}.") from error
     except URLError as error:
         raise ValueError(f"OpenF1 {endpoint} was unreachable: {error.reason}.") from error
